@@ -22,7 +22,6 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
   String _selectedPriority = "Low";
   List<String> priorityList = ["Low", "Medium", "High"];
   String _selectedCategory = "Work";
-  List<String> categoryList = ["Work", "Personal", "Shopping", "Health"];
 
   @override
   void initState() {
@@ -32,7 +31,18 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
       _noteController.text = widget.task!.description ?? "";
       _selectedDate = DateFormat.yMd().parse(widget.task!.dueDate!);
       _selectedPriority = widget.task!.priority ?? "Low";
-      _selectedCategory = widget.task!.category ?? "Work";
+      String? taskCategory = widget.task!.category;
+      // Check if category exists in the list, if not use first available or default
+      if (taskCategory != null && _taskController.categoryList.contains(taskCategory)) {
+        _selectedCategory = taskCategory;
+      } else if (_taskController.categoryList.isNotEmpty) {
+        _selectedCategory = _taskController.categoryList.first;
+      }
+    } else {
+      // Set default category to first available
+      if (_taskController.categoryList.isNotEmpty) {
+        _selectedCategory = _taskController.categoryList.first;
+      }
     }
   }
 
@@ -107,34 +117,43 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
                   ),
                   SizedBox(width: 12),
                   Expanded(
-                    child: MyInputField(
-                      title: "Category",
-                      hint: _selectedCategory,
-                      widget: DropdownButton(
-                        icon: Icon(
-                          Icons.keyboard_arrow_down,
-                          color: Colors.grey,
+                    child: Obx(
+                      () => MyInputField(
+                        title: "Category",
+                        hint: _selectedCategory,
+                        widget: DropdownButton<String>(
+                          value: _taskController.categoryList.contains(_selectedCategory)
+                              ? _selectedCategory
+                              : (_taskController.categoryList.isNotEmpty
+                                  ? _taskController.categoryList.first
+                                  : null),
+                          icon: Icon(
+                            Icons.keyboard_arrow_down,
+                            color: Colors.grey,
+                          ),
+                          iconSize: 32,
+                          elevation: 4,
+                          style: subTitleStyle,
+                          underline: Container(height: 0),
+                          onChanged: (String? newValue) {
+                            if (newValue != null) {
+                              setState(() {
+                                _selectedCategory = newValue;
+                              });
+                            }
+                          },
+                          items: _taskController.categoryList.map<DropdownMenuItem<String>>((
+                            String value,
+                          ) {
+                            return DropdownMenuItem<String>(
+                              value: value,
+                              child: Text(
+                                value,
+                                style: TextStyle(color: Colors.grey),
+                              ),
+                            );
+                          }).toList(),
                         ),
-                        iconSize: 32,
-                        elevation: 4,
-                        style: subTitleStyle,
-                        underline: Container(height: 0),
-                        onChanged: (String? newValue) {
-                          setState(() {
-                            _selectedCategory = newValue!;
-                          });
-                        },
-                        items: categoryList.map<DropdownMenuItem<String>>((
-                          String value,
-                        ) {
-                          return DropdownMenuItem<String>(
-                            value: value,
-                            child: Text(
-                              value,
-                              style: TextStyle(color: Colors.grey),
-                            ),
-                          );
-                        }).toList(),
                       ),
                     ),
                   ),

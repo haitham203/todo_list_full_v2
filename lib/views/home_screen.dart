@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:get_storage/get_storage.dart';
 import 'package:intl/intl.dart';
 import '../controllers/task_controller.dart';
+import '../controllers/auth_controller.dart';
 import '../models/task_model.dart';
 import '../utils/theme.dart';
 import '../widgets/task_tile.dart';
 import 'add_task_screen.dart';
 import 'task_detail_screen.dart';
+import 'login_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({Key? key}) : super(key: key);
@@ -18,6 +19,7 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   final _taskController = Get.put(TaskController());
+  final _authController = Get.find<AuthController>();
   final TextEditingController _searchController = TextEditingController();
 
   @override
@@ -60,39 +62,116 @@ class _HomeScreenState extends State<HomeScreen> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Obx(
-            () => DropdownButton<String>(
-              value: _taskController.selectedCategory.value,
-              items: <String>['All', 'Work', 'Personal', 'Shopping', 'Health']
-                  .map((String value) {
-                    return DropdownMenuItem<String>(
-                      value: value,
-                      child: Text(value),
-                    );
-                  })
-                  .toList(),
-              onChanged: (newValue) {
-                _taskController.updateCategory(newValue!);
-              },
+          Expanded(
+            child: Obx(
+              () => DropdownButton<String>(
+                value: _taskController.selectedCategory.value,
+                isExpanded: true,
+                items: _taskController.getCategoriesForDropdown()
+                    .map((String value) {
+                      return DropdownMenuItem<String>(
+                        value: value,
+                        child: Text(value),
+                      );
+                    })
+                    .toList(),
+                onChanged: (newValue) {
+                  _taskController.updateCategory(newValue!);
+                },
+              ),
             ),
           ),
-          Obx(
-            () => DropdownButton<String>(
-              value: _taskController.selectedPriority.value,
-              items: <String>['All', 'Low', 'Medium', 'High'].map((
-                String value,
-              ) {
-                return DropdownMenuItem<String>(
-                  value: value,
-                  child: Text(value),
-                );
-              }).toList(),
-              onChanged: (newValue) {
-                _taskController.updatePriority(newValue!);
-              },
+          SizedBox(width: 10),
+          IconButton(
+            icon: Icon(Icons.add_circle, color: primaryClr),
+            onPressed: () {
+              _showAddCategoryDialog();
+            },
+            tooltip: 'Add Category',
+          ),
+          SizedBox(width: 10),
+          Expanded(
+            child: Obx(
+              () => DropdownButton<String>(
+                value: _taskController.selectedPriority.value,
+                isExpanded: true,
+                items: <String>['All', 'Low', 'Medium', 'High'].map((
+                  String value,
+                ) {
+                  return DropdownMenuItem<String>(
+                    value: value,
+                    child: Text(value),
+                  );
+                }).toList(),
+                onChanged: (newValue) {
+                  _taskController.updatePriority(newValue!);
+                },
+              ),
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  void _showAddCategoryDialog() {
+    final TextEditingController categoryController = TextEditingController();
+    Get.dialog(
+      Dialog(
+        child: Padding(
+          padding: const EdgeInsets.all(20.0),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                "Add New Category",
+                style: headingStyle,
+              ),
+              SizedBox(height: 20),
+              TextField(
+                controller: categoryController,
+                decoration: InputDecoration(
+                  hintText: "Category name",
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+                autofocus: true,
+              ),
+              SizedBox(height: 20),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  TextButton(
+                    onPressed: () => Get.back(),
+                    child: Text("Cancel"),
+                  ),
+                  SizedBox(width: 10),
+                  ElevatedButton(
+                    onPressed: () {
+                      if (categoryController.text.trim().isNotEmpty) {
+                        _taskController.addCategory(categoryController.text.trim());
+                        Get.back();
+                        Get.snackbar(
+                          "Success",
+                          "Category added successfully!",
+                          snackPosition: SnackPosition.BOTTOM,
+                          backgroundColor: Colors.green.withOpacity(0.8),
+                          colorText: Colors.white,
+                        );
+                      }
+                    },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: primaryClr,
+                      foregroundColor: Colors.white,
+                    ),
+                    child: Text("Add"),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -217,26 +296,79 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
       ),
       actions: [
-        CircleAvatar(
-          child: Icon(Icons.person),
-          backgroundColor: Colors.grey[200],
+        PopupMenuButton<String>(
+          icon: Obx(() => CircleAvatar(
+                backgroundImage: _authController.userData['image'] != null
+                    ? NetworkImage(_authController.userData['image'])
+                    : null,
+                child: _authController.userData['image'] == null
+                    ? Icon(Icons.person)
+                    : null,
+                backgroundColor: Colors.grey[200],
+              )),
+          onSelected: (value) {
+            if (value == 'logout') {
+              Get.dialog(
+                AlertDialog(
+                  title: Text('تسجيل الخروج'),
+                  content: Text('هل أنت متأكد من تسجيل الخروج؟'),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Get.back(),
+                      child: Text('إلغاء'),
+                    ),
+                    TextButton(
+                      onPressed: () {
+                        _authController.logout();
+                        Get.offAll(() => const LoginScreen());
+                      },
+                      child: Text(
+                        'تسجيل الخروج',
+                        style: TextStyle(color: Colors.red),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }
+          },
+          itemBuilder: (context) => [
+            PopupMenuItem(
+              value: 'user',
+              enabled: false,
+              child: Obx(() => Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        _authController.userData['username'] ?? 'مستخدم',
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 16,
+                        ),
+                      ),
+                      if (_authController.userData['email'] != null)
+                        Text(
+                          _authController.userData['email'],
+                          style: TextStyle(fontSize: 12, color: Colors.grey),
+                        ),
+                    ],
+                  )),
+            ),
+            PopupMenuDivider(),
+            PopupMenuItem(
+              value: 'logout',
+              child: Row(
+                children: [
+                  Icon(Icons.logout, color: Colors.red),
+                  SizedBox(width: 10),
+                  Text('تسجيل الخروج'),
+                ],
+              ),
+            ),
+          ],
         ),
-        SizedBox(width: 20),
+        SizedBox(width: 10),
       ],
     );
-  }
-}
-
-class ThemeService {
-  final _box = GetStorage();
-  final _key = 'isDarkMode';
-
-  _saveThemeToBox(bool isDarkMode) => _box.write(_key, isDarkMode);
-  bool _loadThemeFromBox() => _box.read(_key) ?? false;
-  ThemeMode get theme => _loadThemeFromBox() ? ThemeMode.dark : ThemeMode.light;
-
-  void switchTheme() {
-    Get.changeThemeMode(_loadThemeFromBox() ? ThemeMode.light : ThemeMode.dark);
-    _saveThemeToBox(!_loadThemeFromBox());
   }
 }

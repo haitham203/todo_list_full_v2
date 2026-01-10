@@ -1,12 +1,16 @@
 import 'package:get/get.dart';
+import 'package:get_storage/get_storage.dart';
 import '../db/db_helper.dart';
 import '../models/task_model.dart';
 
 class TaskController extends GetxController {
+  final _box = GetStorage();
+  final String _categoriesKey = 'categories';
 
   @override
   void onReady() {
     super.onReady();
+    _initializeCategories();
     getTasks();
   }
 
@@ -15,6 +19,27 @@ class TaskController extends GetxController {
   var isSearching = false.obs;
   var selectedCategory = 'All'.obs;
   var selectedPriority = 'All'.obs;
+  var categoryList = <String>['Work', 'Personal', 'Shopping', 'Health'].obs;
+
+  void _initializeCategories() {
+    List<dynamic>? savedCategories = _box.read(_categoriesKey);
+    if (savedCategories != null) {
+      categoryList.assignAll(savedCategories.cast<String>());
+    } else {
+      _box.write(_categoriesKey, categoryList.toList());
+    }
+  }
+
+  void addCategory(String category) {
+    if (category.trim().isNotEmpty && !categoryList.contains(category.trim())) {
+      categoryList.add(category.trim());
+      _box.write(_categoriesKey, categoryList.toList());
+    }
+  }
+
+  List<String> getCategoriesForDropdown() {
+    return ['All', ...categoryList];
+  }
 
   Future<int> addTask({Task? task}) async {
     return await DBHelper.instance.insert(task!);
@@ -81,5 +106,9 @@ class TaskController extends GetxController {
   void updatePriority(String priority) {
     selectedPriority.value = priority;
     filterTasks();
+  }
+
+  List<String> getAllCategories() {
+    return categoryList.toList();
   }
 }
